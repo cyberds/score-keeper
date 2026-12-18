@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Score Keeper</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#14141c;color:#f2f2f5;min-height:100vh;display:flex;flex-direction:column}
+  .hidden{display:none!important}
+  button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:.8rem 1.2rem;font-weight:600;transition:transform .08s,filter .15s;color:#fff}
+  button:active{transform:scale(.96)}
+  button:hover{filter:brightness(1.1)}
+  button:disabled{opacity:.35;cursor:default;filter:none;transform:none}
+  input,select{font:inherit;width:100%;padding:.75rem 1rem;border-radius:10px;border:1px solid #3a3a4a;background:#1f1f2a;color:inherit}
+  label{display:block;font-size:.85rem;color:#a0a0b0;margin:1rem 0 .35rem}
+  .row{display:flex;gap:.5rem;margin-bottom:.5rem}
+  .row button{padding:.6rem .9rem;background:#ffffff14}
+  .ghost{background:#262634}
+  .primary{background:#6c5ce7}
+  /* setup */
+  #setup{margin:auto;width:min(460px,92vw);background:#1b1b25;padding:2rem;border-radius:18px}
+  #setup h1{font-size:1.6rem;margin-bottom:.4rem}
+  #setup p{color:#a0a0b0;font-size:.9rem}
+  .split{display:grid;grid-template-columns:1.3fr 1fr;gap:.6rem}
+  #startBtn{margin-top:1.5rem;width:100%;font-size:1.05rem}
+  #addName{width:100%;margin-top:.2rem}
+  /* game */
+  #game{flex:1;display:flex;flex-direction:column}
+  header{display:flex;justify-content:space-between;align-items:center;padding:1rem 1.2rem;gap:.6rem;flex-wrap:wrap}
+  header .info{font-size:.95rem;color:#a0a0b0}
+  header .info b{color:#f2f2f5}
+  .tools{display:flex;gap:.5rem;flex-wrap:wrap}
+  .tools button{background:#262634;padding:.55rem .9rem;font-size:.9rem}
+  #banner{text-align:center;font-size:1.4rem;font-weight:700;color:#ffd54a;min-height:1.6rem}
+  #banner button{margin-left:.8rem;font-size:.95rem;padding:.45rem .9rem;background:#ffd54a;color:#14141c}
+  .board{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1rem;padding:1rem}
+  .player{border-radius:20px;padding:1.5rem 1rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.9rem;position:relative;background:linear-gradient(160deg,var(--c) -40%,#1b1b25 75%)}
+  .player.won{outline:4px solid #ffd54a}
+  .name{font-size:1.4rem;font-weight:700;text-align:center;word-break:break-word}
+  .score{font-size:clamp(3.5rem,10vw,7rem);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .btns{display:flex;gap:.7rem}
+  .plus{font-size:1.5rem;padding:.9rem 2.2rem;background:var(--c)}
+  .minus{background:#ffffff1a;font-size:1.3rem;padding:.9rem 1.1rem}
+  .crown{position:absolute;top:.7rem;left:.9rem;font-size:1.7rem}
+  .del{position:absolute;top:.5rem;right:.5rem;background:transparent;color:#ffffff60;padding:.3rem .55rem;font-size:1rem}
+  .del:hover{color:#fff}
+  .wins{font-size:.8rem;color:#c0c0d0}
+  /* modals */
+  .modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:5}
+  .card{background:#1b1b25;border-radius:18px;padding:1.5rem;width:min(480px,92vw);max-height:85vh;display:flex;flex-direction:column}
+  .card h2{margin-bottom:.6rem}
+  .card .actions{display:flex;gap:.5rem;justify-content:flex-end;margin-top:1.2rem}
+  #histList{overflow:auto;flex:1;margin-top:.5rem}
+  .hitem{padding:.7rem .2rem;border-bottom:1px solid #2a2a38;font-size:.92rem}
+  .hitem .w{color:#ffd54a;font-weight:700}
+  .hitem small{color:#8a8a9a;display:block;margin-top:.2rem}
+  .tally{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.4rem}
+  .tally span{background:#262634;border-radius:999px;padding:.25rem .7rem;font-size:.85rem}
+  .empty{color:#8a8a9a;padding:1rem 0}
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:10}
+</style>
+</head>
+<body>
+
+<section id="setup">
+  <h1>🏆 Score Keeper</h1>
+  <p>Add as many players as you like.</p>
+  <label>Players</label>
+  <div id="nameList"></div>
+  <button id="addName" class="ghost">+ Add player</button>
+  <label>Win condition</label>
+  <div class="split">
+    <select id="mode">
+      <option value="bestof">Best of</option>
+      <option value="firstto">First to</option>
+      <option value="none">No limit</option>
+    </select>
+    <input id="num" type="number" min="1" value="5">
+  </div>
+  <button id="startBtn" class="primary">Start</button>
+</section>
+
+<section id="game" class="hidden">
+  <header>
+    <div class="info" id="info"></div>
+    <div class="tools">
+      <button id="addPlayerBtn">+ Player</button>
+      <button id="ruleBtn">Rules</button>
+      <button id="histBtn">History</button>
+      <button id="resetBtn">Reset scores</button>
+      <button id="newBtn">New game</button>
+    </div>
+  </header>
+  <div id="banner"></div>
+  <div class="board" id="board"></div>
+</section>
+
+<div id="ruleModal" class="modal hidden">
+  <div class="card">
+    <h2>Win condition</h2>
+    <div class="split">
+      <select id="mode2">
+        <option value="bestof">Best of</option>
+        <option value="firstto">First to</option>
+        <option value="none">No limit</option>
+      </select>
+      <input id="num2" type="number" min="1">
+    </div>
+    <div class="actions">
+      <button class="ghost" data-close>Cancel</button>
+      <button class="primary" id="ruleSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="histModal" class="modal hidden">
+  <div class="card">
+    <h2>Match history</h2>
+    <div class="tally" id="tally"></div>
+    <div id="histList"></div>
+    <div class="actions">
+      <button class="ghost" id="histClear" style="background:#7a2234">Reset history</button>
+      <button class="primary" data-close>Close</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<script>
+const KEY = 'scorekeeper-v2', HKEY = 'scorekeeper-history';
+const COLORS = ['#6c5ce7','#e84393','#00b894','#fdcb6e','#0984e3','#e17055','#00cec9','#a29bfe','#fd79a8','#55efc4'];
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let state = JSON.parse(localStorage.getItem(KEY) || 'null');
+let history = JSON.parse(localStorage.getItem(HKEY) || '[]');
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+const saveHist = () => localStorage.setItem(HKEY, JSON.stringify(history));
+
+// Points needed to win
+function target() {
+  if (state.mode === 'firstto') return state.num;
+  if (state.mode === 'bestof') return Math.floor(state.num / 2) + 1;
+  return 0;
+}
+const winner = () => { const t = target(); return t ? state.players.findIndex(p => p.score >= t) : -1; };
+const ruleText = () => state.mode === 'bestof' ? `Best of <b>${state.num}</b> · first to <b>${target()}</b>`
+  : state.mode === 'firstto' ? `First to <b>${state.num}</b>` : 'No limit';
+
+// ---------- Setup ----------
+function addNameInput(val = '') {
+  const list = $('nameList'), i = list.children.length + 1;
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `<input maxlength="20" placeholder="Player ${i}"><button title="Remove">✕</button>`;
+  row.querySelector('input').value = val;
+  row.querySelector('input').addEventListener('keydown', e => { if (e.key === 'Enter') $('startBtn').click(); });
+  row.querySelector('button').onclick = () => { if (list.children.length > 1) row.remove(); };
+  list.appendChild(row);
+  return row.querySelector('input');
+}
+$('addName').onclick = () => addNameInput().focus();
+$('mode').onchange = () => $('num').disabled = $('mode').value === 'none';
+
+$('startBtn').onclick = () => {
+  const names = [...$('nameList').querySelectorAll('input')].map((el, i) => el.value.trim() || `Player ${i + 1}`);
+  state = {
+    players: names.map(name => ({ name, score: 0 })),
+    mode: $('mode').value,
+    num: Math.max(1, parseInt($('num').value, 10) || 1),
+    recorded: false
+  };
+  save(); render();
+};
+
+// ---------- Game ----------
+function render() {
+  $('setup').classList.toggle('hidden', !!state);
+  $('game').classList.toggle('hidden', !state);
+  if (!state) return;
+  const w = winner();
+  $('info').innerHTML = ruleText();
+  $('banner').innerHTML = w >= 0 ? `🎉 ${esc(state.players[w].name)} wins! 🎉 <button id="againBtn">Play again</button>` : '';
+  if (w >= 0) $('againBtn').onclick = resetScores;
+
+  const tally = winsByName();
+  $('board').innerHTML = state.players.map((p, i) => `
+    <div class="player ${w === i ? 'won' : ''}" style="--c:${COLORS[i % COLORS.length]}">
+      ${w === i ? '<div class="crown">👑</div>' : ''}
+      ${state.players.length > 1 ? `<button class="del" data-del="${i}" title="Remove player">✕</button>` : ''}
+      <div class="name">${esc(p.name)}</div>
+      <div class="score">${p.score}</div>
+      <div class="btns">
+        <button class="minus" data-p="${i}" data-d="-1">−</button>
+        <button class="plus" data-p="${i}" data-d="1" ${w >= 0 ? 'disabled' : ''}>+1</button>
+      </div>
+      <div class="wins">${tally[p.name] || 0} match win${tally[p.name] === 1 ? '' : 's'}</div>
+    </div>`).join('');
+}
+
+$('board').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.del !== undefined) {
+    const i = +b.dataset.del;
+    if (!confirm(`Remove ${state.players[i].name}?`)) return;
+    state.players.splice(i, 1); save(); render(); return;
+  }
+  const p = +b.dataset.p, d = +b.dataset.d;
+  if (d > 0 && winner() >= 0) return;
+  state.players[p].score = Math.max(0, state.players[p].score + d);
+  checkWin();
+};
+
+function checkWin() {
+  const w = winner();
+  if (w >= 0 && !state.recorded) {
+    state.recorded = true;
+    history.unshift({
+      date: Date.now(),
+      winner: state.players[w].name,
+      rule: ruleText().replace(/<\/?b>/g, ''),
+      scores: state.players.map(p => ({ name: p.name, score: p.score }))
+    });
+    saveHist(); confetti();
+  } else if (w < 0) state.recorded = false;
+  save(); render();
+}
+
+function resetScores() { state.players.forEach(p => p.score = 0); state.recorded = false; save(); render(); }
+$('resetBtn').onclick = resetScores;
+
+$('addPlayerBtn').onclick = () => {
+  const n = prompt('New player name:', `Player ${state.players.length + 1}`);
+  if (n === null) return;
+  state.players.push({ name: n.trim() || `Player ${state.players.length + 1}`, score: 0 });
+  save(); render();
+};
+
+$('newBtn').onclick = () => {
+  if (!confirm('Start a new game? (History is kept)')) return;
+  $('nameList').innerHTML = '';
+  state.players.forEach(p => addNameInput(p.name));
+  $('mode').value = state.mode; $('num').value = state.num; $('mode').onchange();
+  state = null; localStorage.removeItem(KEY); render();
+};
+
+// ---------- Rules modal ----------
+$('ruleBtn').onclick = () => {
+  $('mode2').value = state.mode; $('num2').value = state.num; $('mode2').onchange();
+  $('ruleModal').classList.remove('hidden');
+};
+$('mode2').onchange = () => $('num2').disabled = $('mode2').value === 'none';
+$('ruleSave').onclick = () => {
+  state.mode = $('mode2').value;
+  state.num = Math.max(1, parseInt($('num2').value, 10) || 1);
+  $('ruleModal').classList.add('hidden');
+  checkWin();
+};
+
+// ---------- History ----------
+function winsByName() { const t = {}; history.forEach(h => t[h.winner] = (t[h.winner] || 0) + 1); return t; }
+function renderHistory() {
+  const t = winsByName();
+  $('tally').innerHTML = Object.entries(t).sort((a, b) => b[1] - a[1])
+    .map(([n, c]) => `<span>${esc(n)}: <b>${c}</b></span>`).join('');
+  $('histList').innerHTML = history.length ? history.map(h => `
+    <div class="hitem"><span class="w">🏆 ${esc(h.winner)}</span> — ${h.scores.map(s => `${esc(s.name)} ${s.score}`).join(' · ')}
+      <small>${new Date(h.date).toLocaleString()} · ${esc(h.rule)}</small></div>`).join('')
+    : '<div class="empty">No matches yet.</div>';
+}
+$('histBtn').onclick = () => { renderHistory(); $('histModal').classList.remove('hidden'); };
+$('histClear').onclick = () => {
+  if (!history.length || !confirm('Delete all match history?')) return;
+  history = []; saveHist(); renderHistory(); render();
+};
+document.querySelectorAll('.modal').forEach(m => m.onclick = e => {
+  if (e.target === m || e.target.hasAttribute('data-close')) m.classList.add('hidden');
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden')); });
+
+// ---------- Confetti (no libraries) ----------
+const cv = $('confetti'), ctx = cv.getContext('2d');
+let parts = [], anim = null;
+function confetti() {
+  cv.width = innerWidth; cv.height = innerHeight;
+  for (let i = 0; i < 280; i++) parts.push({
+    x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .6,
+    w: 6 + Math.random() * 6, h: 8 + Math.random() * 8,
+    vx: (Math.random() - .5) * 4, vy: 2 + Math.random() * 4,
+    r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3,
+    c: COLORS[Math.random() * COLORS.length | 0]
+  });
+  if (!anim) tick();
+}
+function tick() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  parts.forEach(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += .05; p.r += p.vr;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+    ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+  });
+  parts = parts.filter(p => p.y < cv.height + 30);
+  anim = parts.length ? requestAnimationFrame(tick) : (ctx.clearRect(0, 0, cv.width, cv.height), null);
+}
+
+// init
+addNameInput(); addNameInput();
+render();
+</script>
+</body>
+</html>
